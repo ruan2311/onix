@@ -118,7 +118,7 @@ final class Storage {
             freed += orphans(Files.dir(c, "cheats"), ids, ".json", now);
             File[] profiles = Files.dir(c, "profiles").listFiles();
             if (profiles != null) for (File p : profiles) {
-                freed += orphans(new File(p, "saves"), ids, ".srm", now);
+                // Os saves (.srm) ficam mesmo sem o jogo: veja Saves.
                 freed += orphans(new File(p, "states"), ids, "", now);
             }
         } catch (Exception ignored) {

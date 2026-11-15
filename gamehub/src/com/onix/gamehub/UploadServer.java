@@ -40,6 +40,12 @@ final class UploadServer {
 
         /** Login do RetroAchievements digitado no celular (página /ra): {ok, user} ou {ok:false, error}. */
         JSONObject raLogin(String user, String password);
+
+        /** A página /saves mudou algum save ({type, ok…}): a tela da TV se atualiza. */
+        void savesChanged(JSONObject e);
+
+        /** Perfil aberto na TV: é dele o save de um jogo que o celular leva ou traz. */
+        String profile();
     }
 
     private static final int PORT = 8770, MAX_CONN = 4, MAX_HEADER = 8 * 1024;
@@ -208,6 +214,10 @@ final class UploadServer {
                 send(c, 200, "text/html; charset=utf-8", page("ra-login.html"));
                 return;
             }
+            if (method.equals("GET") && path.equals("/saves")) {   // saves e backup pelo celular
+                send(c, 200, "text/html; charset=utf-8", page("saves.html"));
+                return;
+            }
             if (!authorized(k)) {
                 json(c, 403, "{\"error\":\"key\"}");
                 return;
@@ -231,6 +241,10 @@ final class UploadServer {
                 JSONObject r = host.raLogin(o.optString("user"), o.optString("pass"));
                 json(c, 200, r.toString());
                 if (r.optBoolean("ok")) stop();   // entrou: a TV fecha o servidor
+                return;
+            }
+            if (path.startsWith("/api/saves") || path.equals("/api/backup") || path.startsWith("/api/restore") || path.equals("/api/save")) {
+                saves(c, in, method, path, query, length);
                 return;
             }
             if (method.equals("PUT") && path.equals("/api/upload")) {
@@ -299,6 +313,172 @@ final class UploadServer {
         r.put("file", name);
         host.event(new JSONObject(r.toString()).put("type", "done"));
         json(c, 200, r.toString());
+    }
+
+    /**
+     * Página /saves: lista, backup (GET /api/backup?ids= baixa os escolhidos ou tudo), restaurar em
+     * dois passos (PUT /api/restore guarda o .zip e devolve os jogos dele; POST /api/restore-apply?ids=
+     * restaura os marcados) e o save de um jogo (/api/save?id=).
+     */
+    private void saves(Socket c, InputStream in, String method, String path, String query, long length) throws Exception {
+        String id = null, ids = null;
+        for (String part : query.split("&")) {
+            if (part.startsWith("id=")) id = part.substring(3);
+            else if (part.startsWith("ids=")) ids = URLDecoder.decode(part.substring(4), "UTF-8");
+        }
+        String profile = host.profile();
+        if (method.equals("GET") && path.equals("/api/saves")) {
+            json(c, 200, Saves.list(ctx, profile).put("es", "es".equals(Locale.getDefault().getLanguage())).toString());
+            return;
+        }
+        if (method.equals("GET") && path.equals("/api/backup")) {
+            File tmp = new File(ctx.getCacheDir(), "saves-backup.zip");
+            OutputStream o = new FileOutputStream(tmp);
+            try {
+                Saves.backup(ctx, o, Saves.ids(ids));
+            } finally {
+                o.close();
+            }
+            try {
+                sendFile(c, "application/zip", tmp, Saves.backupName());
+            } finally {
+                tmp.delete();
+            }
+            return;
+        }
+        if (method.equals("PUT") && path.equals("/api/restore")) {
+            if (length <= 0 || length > MAX_UPLOAD) {
+                json(c, 413, "{\"ok\":false,\"error\":\"big\"}");
+                return;
+            }
+            File tmp = pendingRestore();
+            if (!receive(in, tmp, length)) {
+                tmp.delete();
+                return;
+            }
+            InputStream fin = new java.io.FileInputStream(tmp);
+            JSONObject r;
+            try {
+                r = Saves.peek(ctx, fin);
+            } finally {
+                fin.close();
+            }
+            if (!r.optBoolean("ok")) tmp.delete();
+            json(c, 200, r.toString());
+            return;
+        }
+        if (method.equals("POST") && path.equals("/api/restore-apply")) {
+            File tmp = pendingRestore();
+            if (!tmp.isFile()) {
+                json(c, 410, "{\"ok\":false,\"error\":\"read\"}");
+                return;
+            }
+            JSONObject r;
+            try {
+                InputStream fin = new java.io.FileInputStream(tmp);
+                try {
+                    r = Saves.restore(ctx, fin, tmp.length(), profile, Saves.ids(ids));
+                } finally {
+                    fin.close();
+                }
+            } finally {
+                tmp.delete();
+            }
+            host.savesChanged(new JSONObject(r.toString()).put("type", "restore").put("state", "done").put("phone", true));
+            json(c, 200, r.toString());
+            return;
+        }
+        if (id == null || !Files.ID.matcher(id).matches()) {
+            json(c, 400, "{}");
+            return;
+        }
+        if (method.equals("GET") && path.equals("/api/save")) {
+            File f = Saves.srm(ctx, profile, id);
+            if (!f.isFile()) json(c, 404, "{}");
+            else sendFile(c, "application/octet-stream", f, Saves.fileName(ctx, id));
+            return;
+        }
+        if (method.equals("PUT") && path.equals("/api/save")) {
+            if (length <= 0 || length > Saves.MAX_SRM) {
+                json(c, 413, "{\"ok\":false,\"error\":\"Esse arquivo é grande demais para ser um save.\"}");
+                return;
+            }
+            JSONObject r = Saves.importSrm(ctx, profile, id, new LimitedInput(in, length));
+            host.savesChanged(new JSONObject(r.toString()).put("type", "import").put("state", "done").put("phone", true));
+            json(c, 200, r.toString());
+            return;
+        }
+        json(c, 404, "{}");
+    }
+
+    /** O backup que o celular mandou, esperando a pessoa marcar os jogos (um só por vez). */
+    private File pendingRestore() {
+        return new File(Files.dir(ctx, "incoming"), "restaurar.zip");
+    }
+
+    /** Recebe exatamente length bytes; se a conexão cair, o pedaço não fica. */
+    private static boolean receive(InputStream in, File to, long length) throws Exception {
+        OutputStream o = new FileOutputStream(to);
+        long got = 0;
+        try {
+            byte[] buf = new byte[64 * 1024];
+            while (got < length) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, length - got));
+                if (n < 0) break;
+                o.write(buf, 0, n);
+                got += n;
+            }
+        } finally {
+            o.close();
+        }
+        return got == length;
+    }
+
+    /** Lê só o corpo do pedido (o resto da conexão não é do arquivo). */
+    private static final class LimitedInput extends java.io.FilterInputStream {
+        private long left;
+
+        LimitedInput(InputStream in, long length) {
+            super(in);
+            left = length;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (left <= 0) return -1;
+            int n = super.read(b, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+
+        @Override
+        public int read() throws java.io.IOException {
+            if (left <= 0) return -1;
+            int n = super.read();
+            if (n >= 0) left--;
+            return n;
+        }
+    }
+
+    private static void sendFile(Socket c, String type, File f, String name) throws Exception {
+        String ascii = name.replaceAll("[^\\x20-\\x7e]", "_").replace("\"", "");
+        String head = "HTTP/1.1 200 OK\r\n"
+                + "Content-Type: " + type + "\r\n"
+                + "Content-Length: " + f.length() + "\r\n"
+                + "Content-Disposition: attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20") + "\r\n"
+                + "Cache-Control: no-store\r\n"
+                + "X-Content-Type-Options: nosniff\r\n"
+                + "Connection: close\r\n\r\n";
+        OutputStream out = c.getOutputStream();
+        out.write(head.getBytes("UTF-8"));
+        InputStream in = new java.io.FileInputStream(f);
+        try {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+        } finally {
+            in.close();
+        }
+        out.flush();
     }
 
     private synchronized byte[] page(String name) throws Exception {

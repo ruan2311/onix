@@ -34,7 +34,14 @@ import java.util.regex.Pattern;
 public class HubActivity extends Activity implements Gamepads.Listener, UploadServer.Host, Covers.Listener {
 
     private static final Pattern OPEN = Pattern.compile("^(home|console:(nes|snes|gba|md)|(game|resume):[0-9a-f]{16})$");
-    static final int REQ_GAME = 1, REQ_FOLDER = 2, REQ_FILES = 3;
+    static final int REQ_GAME = 1, REQ_FOLDER = 2, REQ_FILES = 3, REQ_SAVES = 4;
+    /** O que o seletor de "Saves e backup" está fazendo: backup, restore, export ou import (e o jogo, ou os jogos do backup). */
+    private String savesAction, savesId;
+    /** Backup escolhido no "Abrir", esperando a pessoa marcar os jogos (savesRestore). */
+    private volatile android.net.Uri restoreUri;
+    /** Aviso de "saves" que chegou antes da página carregar (a TV fechou o GameHub enquanto o seletor estava aberto). */
+    private String pendingSaves;
+    private boolean pageReady;
 
     WebView web;
     private ConquistaPopup conquistas;   // o aviso de conquista também aparece no hub (biblioteca, favorito…)
@@ -59,6 +66,13 @@ public class HubActivity extends Activity implements Gamepads.Listener, UploadSe
         // Na TV, deitado; no celular, a lista em pé (o jogo gira como a pessoa segurar).
         setRequestedOrientation(Device.mobile(this) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         readIntent(getIntent());
+        if (state != null && state.getString("savesAction") != null) {
+            // Algumas TVs fecham o GameHub enquanto o seletor de arquivos está aberto: ao voltar,
+            // ele reabre em "Saves e backup" e continua com o arquivo escolhido.
+            savesAction = state.getString("savesAction");
+            savesId = state.getString("savesId");
+            open = "settings:saves";
+        }
 
         web = new WebView(this);
         // Preto, como a abertura: sem troca de cor entre abrir o app e a página aparecer.
@@ -133,6 +147,27 @@ public class HubActivity extends Activity implements Gamepads.Listener, UploadSe
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (savesAction != null) {
+            out.putString("savesAction", savesAction);
+            out.putString("savesId", savesId);
+        }
+    }
+
+    /** A página carregou (init): manda o aviso de saves que ficou esperando. */
+    synchronized void pageLoaded() {
+        pageReady = true;
+        if (pendingSaves != null) Web.emit(web, "saves", pendingSaves);
+        pendingSaves = null;
+    }
+
+    private synchronized void savesEmit(String json) {
+        if (pageReady) Web.emit(web, "saves", json);
+        else pendingSaves = json;
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -184,6 +219,131 @@ public class HubActivity extends Activity implements Gamepads.Listener, UploadSe
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Saves e backup: "Salvar como" (backup, export) ou "Abrir" (restore, import) do Android.
+     * Falso se o aparelho não tem o seletor (algumas TVs): a página oferece o celular.
+     */
+    boolean pickSaves(String action, String id) {
+        boolean out = action.equals("backup") || action.equals("export");
+        Intent i;
+        if (out) {
+            i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(action.equals("backup") ? "application/zip" : "application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, action.equals("backup") ? Saves.backupName() : Saves.fileName(this, id.substring(0, 16)));
+        } else {
+            i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        }
+        try {
+            startActivityForResult(i, REQ_SAVES);
+            savesAction = action;
+            savesId = id;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void savesResult(final android.net.Uri uri) {
+        final String action = savesAction, id = savesId, p = profile;
+        savesAction = null;
+        if (action == null) return;
+        savesEmit("{\"type\":\"" + action + "\",\"state\":\"working\"}");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject r = new JSONObject();
+                try {
+                    if (action.equals("backup") || action.equals("export")) {
+                        java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt");
+                        try {
+                            if (action.equals("backup")) Saves.backup(HubActivity.this, o, Saves.ids(id));
+                            else {
+                                byte[] b = Files.readBytes(Saves.srm(HubActivity.this, p, id));
+                                if (b == null) throw new Exception("sem save");
+                                o.write(b);
+                            }
+                        } finally {
+                            o.close();
+                        }
+                        r.put("ok", true);
+                    } else if (action.equals("restore")) {
+                        // Primeiro só olha: a página mostra os jogos do backup para a pessoa escolher.
+                        java.io.InputStream in = getContentResolver().openInputStream(uri);
+                        try {
+                            r = Saves.peek(HubActivity.this, in);
+                        } finally {
+                            in.close();
+                        }
+                        if (r.optBoolean("ok")) {
+                            restoreUri = uri;
+                            r.put("type", "restore").put("state", "pick");
+                            savesEmit(r.toString());
+                            return;
+                        }
+                    } else {
+                        java.io.InputStream in = getContentResolver().openInputStream(uri);
+                        try {
+                            r = Saves.importSrm(HubActivity.this, p, id, in);
+                        } finally {
+                            in.close();
+                        }
+                    }
+                } catch (Exception e) {
+                    try {
+                        r.put("ok", false);
+                    } catch (Exception ignored) {
+                    }
+                }
+                try {
+                    r.put("type", action).put("state", "done");
+                } catch (Exception ignored) {
+                }
+                savesEmit(r.toString());
+            }
+        }, "gamehub-saves").start();
+    }
+
+    /** Restaura os jogos marcados ("a,b,c"; vazio: tudo) do backup que a pessoa abriu. */
+    void restoreChosen(final String ids) {
+        final android.net.Uri uri = restoreUri;
+        final String p = profile;
+        restoreUri = null;
+        if (uri == null) return;
+        Web.emit(web, "saves", "{\"type\":\"restore\",\"state\":\"working\"}");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject r;
+                try {
+                    java.io.InputStream in = getContentResolver().openInputStream(uri);
+                    try {
+                        r = Saves.restore(HubActivity.this, in, -1, p, Saves.ids(ids));
+                    } finally {
+                        in.close();
+                    }
+                } catch (Exception e) {
+                    r = new JSONObject();
+                }
+                try {
+                    r.put("type", "restore").put("state", "done");
+                } catch (Exception ignored) {
+                }
+                Web.emit(web, "saves", r.toString());
+            }
+        }, "gamehub-saves").start();
+    }
+
+    /** Página /saves do celular mudou algum save: a tela da TV se atualiza. */
+    @Override
+    public void savesChanged(JSONObject e) {
+        Web.emit(web, "saves", e.toString());
+    }
+
+    @Override
+    public String profile() {
+        return profile;
     }
 
     String gamepadUrl() {
@@ -345,6 +505,11 @@ public class HubActivity extends Activity implements Gamepads.Listener, UploadSe
                 }
                 if (!uris.isEmpty()) FolderImport.files(this, uris, this);
             }
+            return;
+        }
+        if (req == REQ_SAVES) {
+            if (result == RESULT_OK && data != null && data.getData() != null) savesResult(data.getData());
+            else savesAction = null;
             return;
         }
         if (req != REQ_GAME) return;

@@ -155,6 +155,14 @@ Valem para a TV e para o celular Android (o mesmo APK).
 ### Armazenamento
 Em **Configurações → Armazenamento**, o GameHub mostra quanto ocupam os jogos, os saves e estados, as capas e as **sobras de envios** (um envio que caiu no meio, um disco de PS1 que ficou esperando). As sobras saem sozinhas ao abrir o GameHub e depois de apagar um jogo, e o botão **Limpar sobras** apaga na hora. O espaço livre do topo atualiza logo depois de apagar um jogo.
 
+### Saves e backup (2.1.0)
+Os saves ficam numa pasta protegida do Android: ela não aparece no gerenciador de arquivos, e isso é normal. Em **Configurações → Saves e backup** (ou no menu de cada jogo):
+- **Fazer backup:** um `.zip` com os saves, estados salvos, tempo jogado e trapaças (sem os jogos), de todos ou só dos jogos que você marcar.
+- **Restaurar backup:** traz um backup de volta, neste ou em outro aparelho, inteiro ou só os jogos marcados. Os saves de agora ficam guardados para voltar.
+- **Por jogo:** levar o save (`.srm`), trazer um save de outro aparelho ou emulador (`.srm` ou `.sav`), **passar o save para outro jogo** (para trocar a ISO ou a ROM por um mod ou tradução sem perder o progresso), voltar o save anterior e apagar.
+- **Na TV:** a TV mostra um QR code; a página que abre no celular baixa e manda os arquivos. Se a TV tiver um gerenciador de arquivos, o botão **Escolher arquivo na TV** também funciona.
+- Apagar um jogo não apaga mais o save: adicionando o mesmo jogo de novo, ele volta.
+
 ---
 
 ## 🎮 Consoles 3D na TV e no celular (1.7.0)

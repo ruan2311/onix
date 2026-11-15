@@ -33,6 +33,7 @@ final class HubBridge {
             o.put("kids", a.kids);
             o.put("lang", a.lang);
             o.put("open", a.open);
+            a.pageLoaded();
             o.put("fromOnix", a.fromOnix);
             o.put("version", a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName);
             o.put("onix", installed("com.aurora.launcher"));
@@ -235,6 +236,70 @@ final class HubBridge {
     @JavascriptInterface
     public long cleanStorage() {
         return a.kids ? 0 : Storage.clean(a, true);
+    }
+
+    /* ---------------- Saves e backup (Saves) ---------------- */
+
+    @JavascriptInterface
+    public String savesList() {
+        return a.kids ? "{}" : Saves.list(a, a.profile).toString();
+    }
+
+    /** Passa o save de um jogo para outro; devolve quantos arquivos foram. */
+    @JavascriptInterface
+    public int savesCopy(String from, String to) {
+        return a.kids || !id(from) || !id(to) ? 0 : Saves.copy(a, a.profile, from, to);
+    }
+
+    @JavascriptInterface
+    public boolean savesDelete(String id) {
+        return !a.kids && id(id) && Saves.delete(a, a.profile, id);
+    }
+
+    @JavascriptInterface
+    public boolean savesUndo(String id) {
+        return !a.kids && id(id) && Saves.undo(a, a.profile, id);
+    }
+
+    /** backup, restore, export ou import (com o jogo) pelo seletor do Android; falso se não tiver. */
+    @JavascriptInterface
+    public boolean savesPick(final String action, final String id) {
+        if (a.kids || action == null || !action.matches("^(backup|restore|export|import)$")) return false;
+        if ((action.equals("export") || action.equals("import")) && !id(id)) return false;
+        if (action.equals("backup") && id != null && !id.isEmpty() && Saves.ids(id) == null) return false;
+        final boolean[] ok = {false};
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        a.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                ok[0] = a.pickSaves(action, id);
+                done.countDown();
+            }
+        });
+        try {
+            done.await(3, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+        return ok[0];
+    }
+
+    /** Depois do "Abrir" de um backup: restaura os jogos marcados ("a,b,c"; vazio: tudo). */
+    @JavascriptInterface
+    public void savesRestore(String ids) {
+        if (!a.kids) a.restoreChosen(ids == null ? "" : ids);
+    }
+
+    /** TV: liga o servidor do celular na página /saves e devolve {url, ip, code} para o QR. */
+    @JavascriptInterface
+    public String savesPhone() {
+        if (a.kids) return "{}";
+        JSONObject o = a.upload.start();
+        try {
+            String url = o.optString("url");
+            if (!url.isEmpty()) o.put("url", url.replace("/#k=", "/saves#k="));
+        } catch (Exception ignored) {
+        }
+        return o.toString();
     }
 
     /* Pendrive e HD na TV (UsbDrives). */

@@ -64,7 +64,7 @@ Este projeto é editado em duas estações: o celular (Termux) e o PC (WSL + VS 
   a pasta de dados do PC (`%APPDATA%\Onix GameHub`): isso apagaria os jogos e saves das pessoas.
 - **O que é:** emuladores de NES, Super Nintendo, Game Boy Advance e Mega Drive em todos os ports.
   Pacote `com.onix.gamehub`. A mesma APK serve para TV e celular. Também tem versão para PC (Windows,
-  Electron + WebAssembly) e para iPhone (site instalável). Versão atual: **2.0.1** (Android, PC e iPhone juntos). Na TV (desde a 1.6.0), os jogos também rodam direto do pendrive ou HD (`UsbDrives.java`, sem copiar).
+  Electron + WebAssembly) e para iPhone (site instalável). Versão atual: **2.1.0** (Android, PC e iPhone juntos). Desde a 2.1.0, **Saves e backup** na TV e no celular (`Saves.java`, página do celular `assets/saves.html`; no PC e no iPhone a tela fica escondida). Na TV (desde a 1.6.0), os jogos também rodam direto do pendrive ou HD (`UsbDrives.java`, sem copiar).
   Na TV e no celular (desde a 1.5.0) também **Game Boy Color, PS1, Atari 2600/7800 e Fliperama** (FinalBurn
   Neo), com núcleos prontos do buildbot (SHA-256 no `gamehub/cores.sh`). O PC tem PS1 e GBC (lista `PC_CORES`
   no `gamehub/pc/cores.sh`) e N64, DS, PSP, GameCube, Wii e PS2 pelo RetroArch; o iPhone tem só os 4.

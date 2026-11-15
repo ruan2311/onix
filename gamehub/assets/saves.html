@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0722">
+<title>Cobalt GameHub · Saves</title>
+<style>
+:root{--ink:#f1edff;--dim:#a99fd0;--mute:#7a70a6;--pink:#ff3d9a;--cyan:#3de1ff;--grad:linear-gradient(90deg,var(--pink),var(--cyan));--glass:rgba(255,255,255,.06);--line:rgba(255,255,255,.1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(130% 80% at 10% 0%,#1b0f3d,#0d0722 50%,#07040f);color:var(--ink);
+  font-family:system-ui,-apple-system,Roboto,sans-serif;padding:22px 16px 40px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:40px;height:40px;flex:none}
+.brand b{font-size:15px;letter-spacing:.3em;font-weight:500;color:var(--ink)}
+.brand small{font-size:11px;color:var(--dim);letter-spacing:.06em;margin-left:4px}
+h1{font-size:24px;font-weight:800;line-height:1.2}
+p{color:var(--dim);font-size:15px;line-height:1.5}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;height:58px;border-radius:999px;background:var(--grad);color:#14082c;font-weight:700;font-size:17px;border:0;width:100%}
+input[type=file]{display:none}
+#codeBox{display:flex;flex-direction:column;gap:10px}
+#codeBox[hidden],.pick[hidden],#store[hidden]{display:none}
+.coderow{display:flex;gap:10px}
+#code{flex:1;min-width:0;height:54px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;
+  font:inherit;font-size:26px;letter-spacing:.3em;text-align:center}
+#codeGo{height:54px;padding:0 22px;border-radius:999px;border:0;background:var(--grad);color:#14082c;font:inherit;font-weight:700;font-size:16px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.list{display:flex;flex-direction:column;gap:10px}
+.x{display:flex;flex-direction:column;gap:8px}
+.x .top{display:flex;gap:10px;align-items:center;font-size:15px}
+.x .top b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x .ok{color:#7ef0b0}.x .err{color:#ff8aa5}.x .wait{color:var(--mute)}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--grad);width:0}
+.small{font-size:13px;color:var(--mute);line-height:1.5}
+.bad{color:#ffd27a}
+</style>
+<style>
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1;min-width:140px;height:48px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:inherit;font-weight:600;font-size:15px}
+.btn.main{background:var(--grad);color:#14082c;border:0}
+.btn:disabled{opacity:.5}
+.card h2{font-size:17px;margin-bottom:4px}
+.card p{font-size:14px;margin-bottom:12px}
+.g{display:flex;flex-direction:column;gap:10px}
+.g .t{display:flex;gap:10px;align-items:center}
+.g .t i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--mute)}
+.g .t b{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g small{color:var(--mute);font-size:13px}
+#msg{min-height:20px;font-size:15px}
+#msg.ok{color:#7ef0b0}#msg.err{color:#ff8aa5}
+#main[hidden],#codeBox[hidden],#pick[hidden]{display:none}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim)}
+.chk input{width:22px;height:22px;accent-color:#3de1ff}
+#pick .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#pick .row input{width:22px;height:22px;accent-color:#3de1ff;flex:none}
+#pick .row span{flex:1;min-width:0}
+#pick .row b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<!-- Abre no celular pelo QR code da TV (Configurações → Saves e backup). Os saves ficam numa pasta
+     do GameHub que o Android não mostra; por aqui o celular baixa e manda o backup e o save de cada jogo. -->
+<div class="wrap">
+  <div class="brand"><svg width="40" height="40" viewBox="0 0 32 32" shape-rendering="crispEdges"><path fill="#0a051a" d="M12 7h7v1h-7zM11 8h1v1h-1zM19 8h1v1h-1zM9 9h2v1h-2zM20 9h9v1h-9zM8 10h1v1h-1zM29 10h1v1h-1zM8 11h1v1h-1zM30 11h1v1h-1zM7 12h1v1h-1zM23 12h2v1h-2zM30 12h1v1h-1zM6 13h1v1h-1zM24 13h2v1h-2zM30 13h1v1h-1zM4 14h2v1h-2zM24 14h2v1h-2zM30 14h1v1h-1zM3 15h1v1h-1zM24 15h1v1h-1zM29 15h1v1h-1zM2 16h1v1h-1zM28 16h1v1h-1zM1 17h1v1h-1zM6 17h1v1h-1zM27 17h1v1h-1zM0 18h1v1h-1zM5 18h2v1h-2zM25 18h2v1h-2zM0 19h1v1h-1zM5 19h2v1h-2zM24 19h1v1h-1zM0 20h1v1h-1zM6 20h2v1h-2zM23 20h1v1h-1zM0 21h1v1h-1zM22 21h1v1h-1zM1 22h1v1h-1zM22 22h1v1h-1zM2 23h9v1h-9zM20 23h2v1h-2zM11 24h1v1h-1zM19 24h1v1h-1zM12 25h7v1h-7z"/><path fill="#d6c8ff" d="M12 8h1v1h-1zM14 8h1v1h-1zM11 9h3v1h-3zM10 10h5v1h-5zM16 10h1v1h-1zM9 11h3v1h-3zM13 11h3v1h-3zM8 12h7v1h-7zM16 12h1v1h-1zM7 13h7v1h-7zM15 13h1v1h-1zM7 14h6v1h-6zM7 15h1v1h-1zM9 15h1v1h-1zM8 16h1v1h-1z"/><path fill="#8b6cf0" d="M13 8h1v1h-1zM15 8h2v1h-2zM14 9h4v1h-4zM9 10h1v1h-1zM15 10h1v1h-1zM17 10h2v1h-2zM12 11h1v1h-1zM16 11h2v1h-2zM15 12h1v1h-1zM17 12h2v1h-2zM14 13h1v1h-1zM16 13h2v1h-2zM13 14h4v1h-4zM8 15h1v1h-1zM10 15h3v1h-3zM7 16h1v1h-1zM9 16h2v1h-2zM16 16h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM10 18h3v1h-3zM14 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1z"/><path fill="#5438c4" d="M17 8h2v1h-2zM18 9h2v1h-2zM19 10h2v1h-2zM18 11h2v1h-2zM19 12h2v1h-2zM18 13h2v1h-2zM13 15h1v1h-1zM15 15h1v1h-1zM11 16h5v1h-5zM17 16h2v1h-2zM7 17h3v1h-3zM11 17h2v1h-2zM14 17h1v1h-1zM16 17h2v1h-2zM8 18h2v1h-2zM13 18h1v1h-1zM15 18h2v1h-2zM18 18h1v1h-1zM7 19h2v1h-2zM10 19h1v1h-1zM12 19h4v1h-4zM8 20h7v1h-7z"/><path fill="#2d1a78" d="M21 10h1v1h-1zM20 11h2v1h-2zM21 12h1v1h-1zM17 14h2v1h-2zM14 15h1v1h-1zM16 15h2v1h-2zM19 15h3v1h-3zM23 15h1v1h-1zM19 16h2v1h-2zM22 16h1v1h-1zM10 17h1v1h-1zM18 17h2v1h-2zM21 17h1v1h-1zM7 18h1v1h-1zM17 18h1v1h-1zM19 18h2v1h-2zM16 19h2v1h-2zM15 20h1v1h-1zM21 21h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM15 23h1v1h-1zM19 23h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM16 24h1v1h-1zM18 24h1v1h-1z"/><path fill="#3f6e96" d="M22 10h5v1h-5zM22 11h5v1h-5zM25 12h2v1h-2z"/><path fill="#2a80a1" d="M27 10h2v1h-2zM27 11h3v1h-3zM27 12h2v1h-2z"/><path fill="#160c38" d="M22 12h1v1h-1zM20 13h4v1h-4zM19 14h5v1h-5zM18 15h1v1h-1zM22 15h1v1h-1zM21 16h1v1h-1zM23 16h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM18 19h1v1h-1zM23 19h1v1h-1zM21 20h2v1h-2zM18 21h3v1h-3zM15 22h3v1h-3zM19 22h1v1h-1zM21 22h1v1h-1zM11 23h4v1h-4zM16 23h3v1h-3zM13 24h1v1h-1zM15 24h1v1h-1zM17 24h1v1h-1z"/><path fill="#3de1ff" d="M29 12h1v1h-1zM27 13h3v1h-3zM28 14h2v1h-2zM28 15h1v1h-1z"/><path fill="#64c0eb" d="M26 13h1v1h-1zM26 14h2v1h-2zM25 15h3v1h-3zM24 16h4v1h-4zM23 17h4v1h-4zM22 18h3v1h-3z"/><path fill="#7f3874" d="M6 14h1v1h-1zM4 15h3v1h-3zM3 16h4v1h-4zM3 17h3v1h-3zM3 18h2v1h-2zM4 19h1v1h-1z"/><path fill="#942669" d="M2 17h1v1h-1zM1 18h2v1h-2zM1 19h3v1h-3zM1 20h1v1h-1z"/><path fill="#8b9fd7" d="M21 18h1v1h-1zM19 19h4v1h-4zM17 20h4v1h-4zM17 21h1v1h-1z"/><path fill="#3da0c8" d="M27 19h1v1h-1zM26 20h1v1h-1zM29 21h1v1h-1zM28 22h1v1h-1z"/><path fill="#ff3d9a" d="M2 20h2v1h-2zM1 21h3v1h-3zM2 22h2v1h-2z"/><path fill="#d85eae" d="M4 20h2v1h-2zM4 21h7v1h-7zM4 22h7v1h-7z"/><path fill="#b17fc2" d="M16 20h1v1h-1zM11 21h6v1h-6zM11 22h4v1h-4z"/><path fill="#ffffff" d="M27 20h2v1h-2zM27 21h1v1h-1z"/><path fill="#d2f5ff" d="M28 21h1v1h-1z"/></svg><span><b>COBALT GAMEHUB</b> <small>By Ruan</small></span></div>
+  <h1 id="title"></h1>
+  <p id="lead"></p>
+  <form class="card" id="codeBox" hidden><label for="code" id="codeLabel"></label>
+    <div class="coderow"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"><button id="codeGo"></button></div>
+    <span class="bad" id="codeErr"></span></form>
+  <div id="main" class="list" hidden>
+    <div class="card"><h2 id="bTitle"></h2><p id="bText"></p>
+      <div class="btns"><button class="btn main" id="down"></button><button class="btn" id="rest"></button></div></div>
+    <div class="card" id="pick" hidden><h2 id="pTitle"></h2><p id="pText"></p><div id="pList"></div>
+      <div class="btns" style="margin-top:12px"><button class="btn main" id="pGo"></button><button class="btn" id="pAll"></button><button class="btn" id="pNo"></button></div></div>
+    <div id="msg"></div>
+    <h2 id="gTitle" style="font-size:18px;margin-top:6px"></h2>
+    <div class="list" id="games"></div>
+  </div>
+  <input type="file" id="file">
+  <p class="small" id="note"></p>
+</div>
+<script>
+'use strict';
+const ES = /^es\b/i.test(navigator.language || '');
+const T = ES ? {
+  title: 'Partidas de GameHub', lead: 'Las partidas quedan en una carpeta protegida de la TV. Desde aquí puedes guardar una copia en el celular o traerla de vuelta.',
+  code: 'Escribe el código de 6 números que aparece en la TV.', codeGo: 'Seguir', wrong: 'Código incorrecto. Revísalo en la TV.',
+  key: 'Este link ya no vale. En la TV, abre Partidas y copia otra vez y lee el código QR nuevo.',
+  bTitle: 'Copia de todo', bText: 'Partidas, estados guardados, tiempo jugado y trucos de todos los perfiles, en un .zip. Los juegos quedan fuera.',
+  down: 'Descargar copia', downSome: 'Descargar copia de los marcados ({n})', rest: 'Restaurar copia', mark: 'Incluir en la copia',
+  pTitle: '¿Qué juegos restaurar?', pText: 'Marca los juegos que quieres traer de vuelta. Las carpetas de PSP, GameCube, Wii y PS2 y los logros solo vuelven con todos marcados.',
+  pGo: 'Restaurar ({n})', all: 'Marcar todos', none2: 'Desmarcar todos', cancel: 'Cancelar', pickOne: 'Marca al menos un juego.', gTitle: 'Juegos con partida', none: 'Todavía no hay partidas en la TV.',
+  getSave: 'Descargar partida', putSave: 'Enviar partida', noName: 'Juego sin nombre', out: 'fuera de la biblioteca',
+  working: 'Un momento…', saved: 'Listo: el archivo está en las descargas del celular.', restored: 'Copia restaurada: volvieron las partidas de {n} juegos.',
+  missing: ' {m} son de juegos que no están en la TV: vuelven cuando agregues esos juegos.', imported: 'Partida enviada. El juego ya abre con ella.',
+  badfile: 'Ese archivo no es una copia de GameHub.', space: 'Falta espacio en la TV.', fail: 'No funcionó. Inténtalo de nuevo.',
+  sure: '¿Reemplazar la partida de {n}? La de ahora queda guardada en la TV para volver.',
+  note: 'Para pasar una partida a otra versión del juego (una ISO con mod, por ejemplo), usa en la TV: Ajustes → Partidas y copia → el juego → Pasar a otro juego.',
+} : {
+  title: 'Saves do GameHub', lead: 'Os saves ficam numa pasta protegida da TV. Por aqui você guarda uma cópia no celular ou traz de volta.',
+  code: 'Digite o código de 6 números que aparece na TV.', codeGo: 'Continuar', wrong: 'Código errado. Confira na TV.',
+  key: 'Este link não vale mais. Na TV, abra Saves e backup de novo e leia o QR code novo.',
+  bTitle: 'Backup de tudo', bText: 'Saves, estados salvos, tempo jogado e trapaças de todos os perfis, num .zip. Os jogos ficam de fora.',
+  down: 'Baixar backup', downSome: 'Baixar backup dos marcados ({n})', rest: 'Restaurar backup', mark: 'Incluir no backup',
+  pTitle: 'Restaurar quais jogos?', pText: 'Marque os jogos que você quer trazer de volta. As pastas do PSP, GameCube, Wii e PS2 e as conquistas só voltam com todos marcados.',
+  pGo: 'Restaurar ({n})', all: 'Marcar todos', none2: 'Desmarcar todos', cancel: 'Cancelar', pickOne: 'Marque pelo menos um jogo.', gTitle: 'Jogos com save', none: 'Ainda não tem nenhum save na TV.',
+  getSave: 'Baixar save', putSave: 'Enviar save', noName: 'Jogo sem nome', out: 'fora da biblioteca',
+  working: 'Um momento…', saved: 'Pronto: o arquivo está nos downloads do celular.', restored: 'Backup restaurado: saves de {n} jogos voltaram.',
+  missing: ' {m} são de jogos que não estão na TV: eles voltam quando você adicionar esses jogos.', imported: 'Save enviado. O jogo já abre com ele.',
+  badfile: 'Esse arquivo não é um backup do GameHub.', space: 'Falta espaço na TV.', fail: 'Não deu certo. Tente de novo.',
+  sure: 'Trocar o save de {n}? O de agora fica guardado na TV para voltar.',
+  note: 'Para passar um save para outra versão do jogo (uma ISO com mod, por exemplo), use na TV: Configurações → Saves e backup → o jogo → Passar para outro jogo.',
+};
+const COLORS = { nes: '#ff5a6e', snes: '#a78bfa', gba: '#38bdf8', gbc: '#c084fc', md: '#fbbf24', ps1: '#34d399', atari: '#f97316', arcade: '#e879f9', n64: '#f97316', ds: '#f472b6', psp: '#2dd4bf', gc: '#818cf8', wii: '#e5e7eb', ps2: '#3b82f6' };
+const $ = s => document.querySelector(s);
+let KEY = (location.hash.match(/k=([0-9a-f]{32})/) || [])[1] || '';
+// Jogos marcados na TV (Fazer backup → Escolher jogos) chegam já marcados aqui.
+const marked = new Set(((location.hash.match(/ids=([0-9a-f,]+)/) || [])[1] || '').split(',').filter(Boolean));
+$('#title').textContent = T.title; $('#lead').textContent = T.lead; $('#note').textContent = T.note;
+$('#codeLabel').textContent = T.code; $('#codeGo').textContent = T.codeGo;
+$('#bTitle').textContent = T.bTitle; $('#bText').textContent = T.bText; $('#rest').textContent = T.rest; $('#gTitle').textContent = T.gTitle;
+$('#pTitle').textContent = T.pTitle; $('#pText').textContent = T.pText; $('#pNo').textContent = T.cancel;
+const downLabel = () => { $('#down').textContent = marked.size ? T.downSome.replace('{n}', marked.size) : T.down; };
+downLabel();
+const say = (text, cls) => { const m = $('#msg'); m.textContent = text; m.className = cls || ''; };
+const api = (path, opt) => fetch(path, Object.assign({}, opt, { headers: Object.assign({ 'x-key': KEY }, (opt || {}).headers) }))
+  .then(r => r.status === 403 ? Promise.reject('key') : r);
+const fail = x => say(x === 'key' ? T.key : T.fail, 'err');
+const fmt = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function fileName(r, def) {
+  const d = r.headers.get('content-disposition') || '';
+  const m = d.match(/filename\*=UTF-8''([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : def;
+}
+function download(path, def) {
+  say(T.working);
+  api(path).then(r => r.ok ? r.blob().then(b => [b, fileName(r, def)]) : Promise.reject()).then(([b, name]) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say(T.saved, 'ok');
+  }).catch(fail);
+}
+/** Escolhe um arquivo e manda (o input é um só, para o seletor do celular abrir na hora do toque). */
+function pick(accept, send) {
+  const f = $('#file');
+  f.value = ''; f.accept = accept;
+  f.onchange = () => { if (f.files[0]) send(f.files[0]); };
+  f.click();
+}
+function load() {
+  api('/api/saves').then(r => r.json()).then(s => {
+    const list = $('#games');
+    list.replaceChildren();
+    if (!(s.games || []).length) { const p = document.createElement('p'); p.textContent = T.none; list.append(p); }
+    for (const g of s.games || []) {
+      const card = document.createElement('div'); card.className = 'card g';
+      const top = document.createElement('div'); top.className = 't';
+      const dot = document.createElement('i'); dot.style.background = COLORS[g.console] || '';
+      const b = document.createElement('b'); b.textContent = g.name || T.noName;
+      top.append(dot, b);
+      const sub = document.createElement('small');
+      sub.textContent = [fmt(g.size || 0), g.time ? new Date(g.time).toLocaleDateString() : '', g.lib ? '' : T.out].filter(Boolean).join(' · ');
+      const chk = document.createElement('label'); chk.className = 'chk';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.checked = marked.has(g.id);
+      box.onchange = () => { if (box.checked) marked.add(g.id); else marked.delete(g.id); downLabel(); };
+      chk.append(box, document.createTextNode(T.mark));
+      const btns = document.createElement('div'); btns.className = 'btns';
+      if (g.srm) { const d = document.createElement('button'); d.className = 'btn'; d.textContent = T.getSave; d.onclick = () => download('/api/save?id=' + g.id, (g.name || g.id) + '.srm'); btns.append(d); }
+      const u = document.createElement('button'); u.className = 'btn'; u.textContent = T.putSave;
+      u.onclick = () => pick('', file => {
+        if (g.srm && !confirm(T.sure.replace('{n}', g.name || T.noName))) return;
+        say(T.working);
+        api('/api/save?id=' + g.id, { method: 'PUT', body: file }).then(r => r.json())
+          .then(r => { if (r.ok) { say(T.imported, 'ok'); load(); } else say(r.error || T.fail, 'err'); }).catch(fail);
+      });
+      btns.append(u);
+      card.append(top, sub, chk, btns);
+      list.append(card);
+    }
+  }).catch(fail);
+}
+function start() { $('#codeBox').hidden = true; $('#main').hidden = false; load(); }
+$('#down').onclick = () => download('/api/backup' + (marked.size ? '?ids=' + [...marked].join(',') : ''), 'cobalt-gamehub-saves.zip');
+/* Restaurar em dois passos: o .zip vai para a TV, ela devolve os jogos dele e a pessoa marca quais voltam. */
+$('#rest').onclick = () => pick('.zip,application/zip', file => {
+  say(T.working);
+  api('/api/restore', { method: 'PUT', body: file }).then(r => r.json()).then(r => {
+    if (!r.ok) { say(r.error === 'badfile' ? T.badfile : r.error === 'space' ? T.space : T.fail, 'err'); return; }
+    say('');
+    choose(r.games || []);
+  }).catch(fail);
+});
+function choose(games) {
+  const list = $('#pList'), on = new Set(games.map(g => g.id));
+  list.replaceChildren();
+  const sync = () => { $('#pGo').textContent = T.pGo.replace('{n}', on.size); $('#pAll').textContent = on.size === games.length ? T.none2 : T.all; };
+  for (const g of games) {
+    const row = document.createElement('label'); row.className = 'row';
+    const box = document.createElement('input'); box.type = 'checkbox'; box.checked = true;
+    box.onchange = () => { if (box.checked) on.add(g.id); else on.delete(g.id); sync(); };
+    const sp = document.createElement('span'), b = document.createElement('b'), sm = document.createElement('small');
+    b.textContent = g.name || T.noName;
+    sm.textContent = [fmt(g.size || 0), g.lib ? '' : T.out].filter(Boolean).join(' · ');
+    sp.append(b, sm); row.append(box, sp); list.append(row);
+  }
+  $('#pAll').onclick = () => {
+    const mark = on.size !== games.length;
+    list.querySelectorAll('input').forEach((box, i) => { box.checked = mark; if (mark) on.add(games[i].id); else on.delete(games[i].id); });
+    sync();
+  };
+  $('#pNo').onclick = () => { $('#pick').hidden = true; };
+  $('#pGo').onclick = () => {
+    if (games.length && !on.size) { say(T.pickOne, 'err'); return; }
+    $('#pick').hidden = true; say(T.working);
+    const ids = on.size === games.length ? '' : '?ids=' + [...on].join(',');
+    api('/api/restore-apply' + ids, { method: 'POST' }).then(r => r.json()).then(r => {
+      if (r.ok) { say(T.restored.replace('{n}', r.games || 0) + (r.missing ? T.missing.replace('{m}', r.missing) : ''), 'ok'); load(); }
+      else say(r.error === 'space' ? T.space : T.fail, 'err');
+    }).catch(fail);
+  };
+  sync();
+  $('#pick').hidden = false;
+  $('#pick').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+if (KEY) start(); else { $('#codeBox').hidden = false; $('#code').focus(); }
+$('#codeBox').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('#code').value.replace(/\D/g, '');
+  if (c.length !== 6) { $('#codeErr').textContent = T.wrong; return; }
+  fetch('/api/info', { headers: { 'x-key': c } }).then(r => r.ok ? r.json() : Promise.reject()).then(s => {
+    KEY = s.k; history.replaceState(null, '', '/saves#k=' + KEY + (marked.size ? '&ids=' + [...marked].join(',') : '')); start();
+  }).catch(() => { $('#codeErr').textContent = T.wrong; });
+});
+</script>
+</body>
+</html>

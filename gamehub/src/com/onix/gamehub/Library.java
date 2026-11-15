@@ -73,7 +73,11 @@ final class Library {
         return false;
     }
 
-    /** Apaga o jogo e tudo que é dele: ROM, capa, trapaças, saves e estados de todos os perfis. */
+    /**
+     * Apaga o jogo: ROM, capa, trapaças e estados de todos os perfis. O save fica (é pequeno e não
+     * tem como recuperar): adicionando o mesmo arquivo, o id é o mesmo e ele volta; em "Saves e
+     * backup" dá para passar para outro jogo ou apagar.
+     */
     static synchronized boolean remove(Context c, String id) {
         try {
             JSONArray g = games(c), keep = new JSONArray();
@@ -85,6 +89,7 @@ final class Library {
             }
             if (gone == null) return false;
             save(c, keep);
+            Saves.remember(c, id, gone);
             // O disco .cue fica numa pasta só dele (<id>/jogo.cue); o fliperama, solto em arcade/.
             // Jogo do pendrive: sai só da biblioteca, o arquivo continua no pendrive (o GameHub nunca apaga nada lá).
             String file = gone.optString("file");
@@ -98,7 +103,6 @@ final class Library {
             File[] profiles = Files.dir(c, "profiles").listFiles();
             if (profiles != null) {
                 for (File p : profiles) {
-                    new File(p, "saves/" + id + ".srm").delete();
                     Files.delete(new File(p, "states/" + id));
                     JSONObject played = readPlayed(new File(p, "played.json"));
                     if (played.has(id)) {
